@@ -1,4 +1,4 @@
-name: Android build verification
+name: PhoneBond Android build verification
 
 on:
   push:
