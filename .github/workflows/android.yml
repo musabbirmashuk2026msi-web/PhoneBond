@@ -11,6 +11,8 @@ on:
         required: false
         default: "true"
         type: boolean
+  repository_dispatch:
+    types: [phonebond-android-build]
 
 permissions:
   contents: read
