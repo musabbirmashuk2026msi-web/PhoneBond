@@ -6,6 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.phonebond.BuildConfig
 import com.phonebond.database.EncryptedDatabaseProvider
+import com.phonebond.database.SecureDeviceCredentialStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -20,15 +21,19 @@ class PhoneBondSyncWorker(
     params: WorkerParameters
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val credential = applicationContext
-            .getSharedPreferences("phonebond_device_credentials", Context.MODE_PRIVATE)
-            .getString("device_token", null)
         val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
-        if (credential.isNullOrBlank() || baseUrl.isBlank() || BuildConfig.SUPABASE_ANON_KEY.isBlank()) {
+        if (baseUrl.isBlank() || BuildConfig.SUPABASE_ANON_KEY.isBlank()) {
             return@withContext Result.success()
         }
 
         val provider = runCatching { EncryptedDatabaseProvider(applicationContext) }.getOrElse {
+            return@withContext Result.retry()
+        }
+        val credential = try {
+            SecureDeviceCredentialStore(applicationContext)
+                .getOrCreateDeviceToken(provider.localAead, provider.deviceIdentity.deviceId)
+        } catch (_: Exception) {
+            provider.close()
             return@withContext Result.retry()
         }
         val http = OkHttpClient.Builder()

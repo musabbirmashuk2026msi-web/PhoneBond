@@ -1,6 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.46.1";
-import { authenticateDevice, getDeviceCredential, requireContentLength } from "../_shared/authorization.ts";
-import { sha256Bytes } from "../_shared/authorization.ts";
+import {
+  authenticateDevice,
+  enforceDeviceRateLimit,
+  getDeviceCredential,
+  requireContentLength,
+  toPostgresBytea,
+} from "../_shared/authorization.ts";
 
 Deno.serve(async (request) => {
   try {
@@ -9,6 +14,7 @@ Deno.serve(async (request) => {
     const credential = getDeviceCredential(request);
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
     const initiator = await authenticateDevice(supabase, credential);
+    await enforceDeviceRateLimit(supabase, initiator.id, "create-pairing", 10);
     const body = await request.json();
     if (typeof body.token_hash !== "string" || !/^[a-f0-9]{64}$/.test(body.token_hash) ||
         typeof body.initiator_public_key !== "string") {
@@ -23,8 +29,8 @@ Deno.serve(async (request) => {
     const { error } = await supabase.from("pairing_sessions").insert({
       id: pairingId,
       initiator_device_id: initiator.id,
-      token_hash: tokenHash,
-      initiator_public_key: publicKey,
+      token_hash: toPostgresBytea(tokenHash),
+      initiator_public_key: toPostgresBytea(publicKey),
       status: "pending",
       expires_at: expiresAt.toISOString(),
     });

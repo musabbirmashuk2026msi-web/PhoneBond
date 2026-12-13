@@ -3,6 +3,7 @@ import {
   authenticateDevice,
   getDeviceCredential,
   requireContentLength,
+  enforceDeviceRateLimit,
 } from "../_shared/authorization.ts";
 
 Deno.serve(async (request) => {
@@ -16,6 +17,7 @@ Deno.serve(async (request) => {
       { auth: { persistSession: false } }
     );
     const actor = await authenticateDevice(supabase, credential);
+    await enforceDeviceRateLimit(supabase, actor.id, "revoke-pair", 10);
     const body = await request.json();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.peer_device_id)) {
       throw new Error("invalid_request");

@@ -4,7 +4,17 @@ import {
   sha256Hex,
   requireContentLength,
   hexToBytes,
+  fromPostgresBytea,
+  toPostgresBytea,
 } from "../_shared/authorization.ts";
+
+function equalHash(leftValue: string, right: Uint8Array): boolean {
+  const left = fromPostgresBytea(leftValue);
+  if (left.length !== right.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < left.length; i++) mismatch |= left[i] ^ right[i];
+  return mismatch === 0;
+}
 
 Deno.serve(async (request) => {
   try {
@@ -33,30 +43,53 @@ Deno.serve(async (request) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
       { auth: { persistSession: false } }
     );
-    const { data: existingUser } = await supabase
+    const credentialHash = await sha256Hex(credential);
+    const digest = hexToBytes(credentialHash);
+    const { data: existing, error: existingError } = await supabase
+      .from("devices")
+      .select("id,user_id,credential_hash,revoked_at")
+      .eq("id", body.device_id)
+      .maybeSingle();
+    if (existingError) throw new Error("registration_failed");
+    if (existing) {
+      if (existing.revoked_at || !equalHash(existing.credential_hash, digest)) {
+        throw new Error("device_id_conflict");
+      }
+      const { error } = await supabase
+        .from("devices")
+        .update({
+          name: body.name,
+          public_hybrid_keyset: toPostgresBytea(hybrid),
+          public_signing_keyset: toPostgresBytea(signing),
+          last_seen_at: new Date().toISOString(),
+        })
+        .eq("id", body.device_id)
+        .eq("credential_hash", toPostgresBytea(digest));
+      if (error) throw new Error("registration_failed");
+      return Response.json({ ok: true, device: { id: body.device_id } });
+    }
+
+    const { data: user, error: userError } = await supabase
       .from("users")
       .insert({})
       .select("id")
-      .maybeSingle();
-    if (!existingUser) throw new Error("registration_failed");
+      .single();
+    if (userError || !user) throw new Error("registration_failed");
 
-    const credentialHash = await sha256Hex(credential);
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from("devices")
-      .upsert({
+      .insert({
         id: body.device_id,
-        user_id: existingUser.id,
+        user_id: user.id,
         name: body.name,
-        public_hybrid_keyset: hybrid,
-        public_signing_keyset: signing,
-        credential_hash: hexToBytes(credentialHash),
+        public_hybrid_keyset: toPostgresBytea(hybrid),
+        public_signing_keyset: toPostgresBytea(signing),
+        credential_hash: toPostgresBytea(digest),
         key_version: 1,
         last_seen_at: new Date().toISOString(),
-      }, { onConflict: "id", ignoreDuplicates: false })
-      .select("id,name,key_version")
-      .maybeSingle();
+      });
     if (error) throw new Error("registration_failed");
-    return Response.json({ ok: true, device: data });
+    return Response.json({ ok: true, device: { id: body.device_id } });
   } catch (error) {
     const status = error instanceof Error && error.message === "request_too_large" ? 413 : 400;
     return Response.json({ error: String(error).replace(/Error: /, "") }, { status });

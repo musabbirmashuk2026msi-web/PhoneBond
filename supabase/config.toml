@@ -1,0 +1,32 @@
+[functions.register-device]
+verify_jwt = false
+
+[functions.create-pairing]
+verify_jwt = false
+
+[functions.claim-pairing]
+verify_jwt = false
+
+[functions.get-pairing-status]
+verify_jwt = false
+
+[functions.confirm-pairing]
+verify_jwt = false
+
+[functions.cancel-pairing]
+verify_jwt = false
+
+[functions.send-message]
+verify_jwt = false
+
+[functions.fetch-pending]
+verify_jwt = false
+
+[functions.ack-message]
+verify_jwt = false
+
+[functions.revoke-pair]
+verify_jwt = false
+
+[functions.cleanup-expired]
+verify_jwt = false

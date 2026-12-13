@@ -45,6 +45,9 @@ import androidx.compose.material3.TextButton
 import kotlinx.coroutines.launch
 import com.phonebond.notification.NotificationCapturePolicy
 import com.phonebond.core.model.NotificationCategory
+import com.phonebond.backend.DeviceRegistrationRepository
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var notificationAccessEnabled by mutableStateOf(false)
@@ -138,6 +141,7 @@ private fun Dashboard(
         Button(onClick = { showHistory = true }, modifier = Modifier.fillMaxWidth()) {
             Text("Notification history")
         }
+        DeviceRegistrationCard()
 
         StatusCard(
             title = "Device pairing",
@@ -161,6 +165,40 @@ private fun Dashboard(
         )
     }
 
+}
+
+@androidx.compose.runtime.Composable
+private fun DeviceRegistrationCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf<String?>(null) }
+    var registering by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Backend device registration", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Registration requires your Supabase URL and public anon key. It sends only the device ID and public keys.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Button(
+            enabled = !registering,
+            onClick = {
+                registering = true
+                status = null
+                scope.launch {
+                    try {
+                        status = DeviceRegistrationRepository(context).register()
+                    } catch (failure: Exception) {
+                        status = "Registration failed (${failure.javaClass.simpleName}). Check backend configuration and connection."
+                    } finally {
+                        registering = false
+                    }
+                }
+            }
+        ) {
+            Text(if (registering) "Registering…" else "Register this device")
+        }
+        status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    }
 }
 
 @androidx.compose.runtime.Composable

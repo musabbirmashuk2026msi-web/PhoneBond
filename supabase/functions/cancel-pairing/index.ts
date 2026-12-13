@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.46.1";
-import { authenticateDevice, getDeviceCredential, requireContentLength } from "../_shared/authorization.ts";
+import { authenticateDevice, enforceDeviceRateLimit, getDeviceCredential, requireContentLength } from "../_shared/authorization.ts";
 
 Deno.serve(async (request) => {
   try {
@@ -8,6 +8,7 @@ Deno.serve(async (request) => {
     const credential = getDeviceCredential(request);
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
     const actor = await authenticateDevice(supabase, credential);
+    await enforceDeviceRateLimit(supabase, actor.id, "cancel-pairing", 10);
     const body = await request.json();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.pairing_id)) throw new Error("invalid_request");
     const { data: session } = await supabase

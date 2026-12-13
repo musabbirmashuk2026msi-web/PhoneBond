@@ -3,6 +3,8 @@ import {
   authenticateDevice,
   getDeviceCredential,
   requireContentLength,
+  enforceDeviceRateLimit,
+  toPostgresBytea,
 } from "../_shared/authorization.ts";
 
 Deno.serve(async (request) => {
@@ -16,6 +18,7 @@ Deno.serve(async (request) => {
       { auth: { persistSession: false } }
     );
     const sender = await authenticateDevice(supabase, credential);
+    await enforceDeviceRateLimit(supabase, sender.id, "send-message", 120);
     const body = await request.json();
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!uuid.test(body.message_id) || !uuid.test(body.recipient_device_id) ||
@@ -51,9 +54,9 @@ Deno.serve(async (request) => {
       p_sender_key_version: body.sender_key_version,
       p_recipient_key_version: body.recipient_key_version,
       p_message_type: body.message_type,
-      p_metadata: metadata,
-      p_ciphertext: ciphertext,
-      p_signature: signature,
+      p_metadata: toPostgresBytea(metadata),
+      p_ciphertext: toPostgresBytea(ciphertext),
+      p_signature: toPostgresBytea(signature),
       p_issued_at: issuedAt.toISOString(),
       p_expires_at: expiresAt.toISOString(),
     });

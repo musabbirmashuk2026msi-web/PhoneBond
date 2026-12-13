@@ -3,6 +3,7 @@ import {
   authenticateDevice,
   getDeviceCredential,
   requireContentLength,
+  enforceDeviceRateLimit,
 } from "../_shared/authorization.ts";
 
 Deno.serve(async (request) => {
@@ -16,6 +17,7 @@ Deno.serve(async (request) => {
       { auth: { persistSession: false } }
     );
     const recipient = await authenticateDevice(supabase, credential);
+    await enforceDeviceRateLimit(supabase, recipient.id, "fetch-pending", 60);
     const body = await request.json().catch(() => ({}));
     const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(body.limit, 100)) : 100;
     const now = new Date();
