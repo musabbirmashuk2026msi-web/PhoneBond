@@ -11,6 +11,8 @@ Updated: 2026-12-13
 | Duplicate notification guard | Authored | Source-scoped bounded in-memory expiry window and focused test source; Gradle/JUnit not run |
 | Cryptography and device identity | Authored; core-tested | Tink 1.15.0 P-256 hybrid encryption and ECDSA P-256 signatures, authenticated envelope metadata, expiry and replay tests |
 | Secure local database | Authored | SQLCipher 4.6.1 Room schema and Android Keystore-wrapped keysets/passphrase; Android build/run not executed |
+| Notification listener capture | Authored | Official NotificationListenerService extraction, app allowlisting, sensitive-category opt-out, source dedupe and SQLCipher history persistence |
+| Gradle wrapper | Authored | Gradle 8.10.2 wrapper scripts and properties added; Android AGP artifact resolution unavailable from this environment |
 | Redacted logger | Authored; standalone smoke-tested | 3/3 standalone checks |
 | Static privacy policy checks | Passed for current source | No READ_SMS, RECEIVE_SMS, service-role key, AD_ID, or raw Android Log; backup disabled |
 | Pairing data model | Drafted | SQL migration added in Phase 2; requires PostgreSQL integration tests |
@@ -37,4 +39,6 @@ The available workspace has Java 27, but no Gradle executable/wrapper, Kotlin co
 - Added a Tink 1.15.0 device identity implementation with P-256 ECIES/HKDF-SHA256/AES-GCM encryption, ECDSA P-256 signatures, canonical safety fingerprints, message expiry, replay hooks, authenticated associated data, and local AES-256-GCM data encryption. Private keysets are intended for AndroidKeysetManager/Android Keystore storage.
 - Added a SQLCipher 4.6.1 Room database for notification history and an Android Keystore-wrapped SQLCipher passphrase. This storage implementation is authored but not build/instrumentation-tested.
 - Executed 11 core JUnit tests under JDK 17/Kotlin 2.0.21: OTP, notification policy, duplicate guard, signed-envelope round trip, tamper rejection, expiry, replay, fingerprint stability, and local AEAD all passed.
+- Added `PhoneBondNotificationListener` using Android's official notification access service. It extracts title/text/text-lines/app identity/timestamp/category and requires an explicit app allowlist. OTP and banking categories are excluded by default. No capture occurs until Android notification access and at least one app are both enabled.
+- Added the app-selection and notification-access onboarding controls to the Compose dashboard. Notification access is opened only through Android's explicit Settings action.
 - Android build and tests remain NOT RUN because the Android build toolchain is unavailable.
