@@ -1,18 +1,10 @@
-name: PhoneBond Android build verification
+name: Android build verification
 
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      rebuild:
-        description: Rebuild artifacts from the selected ref
-        required: false
-        default: "true"
-        type: boolean
-  repository_dispatch:
-    types: [phonebond-android-build]
 
 permissions:
   contents: read
