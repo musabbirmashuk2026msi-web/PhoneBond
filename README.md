@@ -8,9 +8,9 @@ PhoneBond is an Android-to-Android notification synchronization app in early dev
 
 This is an in-progress engineering workspace, not a complete app and not production-ready.
 
-- **Implemented:** Android/Compose launch activity, explicit feature-status display, core domain models, SafeLogger, OTP detector, and unit-test source.
+- **Implemented:** Android/Compose launch activity, explicit feature-status display, core domain models, SafeLogger, OTP detection, notification classification/filter rules, duplicate guarding, and unit-test source.
 - **Backend draft only:** Pairing contract and PostgreSQL migration for atomic single-use pairing-token claims. Neither has been deployed or integration-tested.
-- **Not yet implemented:** notification listener/processing, encrypted local history, cryptographic key agreement, QR pairing, device credentials, Supabase Edge Functions, FCM, synchronization, settings, or release pipeline.
+- **Not yet implemented:** notification listener integration, encrypted local history, cryptographic key agreement, QR pairing, device credentials, Supabase Edge Functions, FCM, synchronization, settings, or release pipeline.
 - The supplied ZIP was inspected: its 23 files exactly match repository `HEAD`; it omits only `.github/workflows/autopilot.yml` and contains no additional source to integrate.
 
 See:

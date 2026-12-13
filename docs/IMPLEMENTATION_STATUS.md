@@ -7,6 +7,8 @@ Updated: 2026-12-13
 | Android project foundation | Authored | Compose launch activity, Android package `com.phonebond`, manifest, core module |
 | Uploaded ZIP audit/integration | Complete | All 23 archive files match `HEAD` byte-for-byte; only the repository autopilot workflow is absent from the archive |
 | OTP detector | Authored; standalone smoke-tested | 3/3 Kotlin smoke checks; Gradle/JUnit not run |
+| Notification classification/filtering | Authored | Pure-core logic and focused test source; Gradle/JUnit not run |
+| Duplicate notification guard | Authored | Source-scoped bounded in-memory expiry window and focused test source; Gradle/JUnit not run |
 | Redacted logger | Authored; standalone smoke-tested | 3/3 standalone checks |
 | Static privacy policy checks | Passed for current source | No READ_SMS, RECEIVE_SMS, service-role key, AD_ID, or raw Android Log; backup disabled |
 | Pairing data model | Drafted | SQL migration added in Phase 2; requires PostgreSQL integration tests |
@@ -28,5 +30,6 @@ The available workspace has Java 27, but no Gradle executable/wrapper, Kotlin co
 - Added a launchable Compose dashboard that states notification access is not requested because the listener is not implemented.
 - Corrected Android namespace and application ID to the requested `com.phonebond`.
 - The app deliberately does not register a notification listener or claim to pair/synchronize. Its UI states that notification content is not captured, stored, or transmitted.
+- Added pure-core app classification, explicit allow/exclude policy checks, OTP/banking exclusion by default, same-source suppression, and bounded source-scoped duplicate tracking. The listener and sync coordinator do not yet call these policies.
 - The supplied ZIP was inspected in full. It is an exact subset of the checked-out baseline, with no unique implementation to integrate.
 - Android build and tests remain NOT RUN because the Android build toolchain is unavailable.

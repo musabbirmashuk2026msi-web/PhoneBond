@@ -35,6 +35,7 @@
 - The only remote branch is `main`; the repository contains 24 tracked files and two commits. All 23 non-directory files in the supplied ZIP were compared byte-for-byte against `HEAD`; every file matches, with `.github/workflows/autopilot.yml` the sole tracked repository file absent from the ZIP. There was no unique ZIP source to merge.
 - Before this update, `:app` had no Activity or launcher intent, did not enable Compose, and used `com.phonebond.app` instead of the requested package `com.phonebond`. The app now has a minimal Compose dashboard and corrected application ID.
 - The dashboard states that notification access is not requested because no `NotificationListenerService` exists. There is intentionally no capture, storage, QR pairing, encryption, or network transport in the app yet.
+- Added test-source-backed core rules for common notification categories, explicit package/category allowlists, sensitive OTP/banking exclusion by default, same-source suppression, and bounded in-memory duplicate detection. These are not connected to an Android listener or persistence layer.
 - No Gradle wrapper, Android SDK, or Kotlin compiler is available in this environment. Builds and tests remain unverified.
 
 
