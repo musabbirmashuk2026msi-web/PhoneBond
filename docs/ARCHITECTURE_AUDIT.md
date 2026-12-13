@@ -36,6 +36,7 @@
 - Before this update, `:app` had no Activity or launcher intent, did not enable Compose, and used `com.phonebond.app` instead of the requested package `com.phonebond`. The app now has a minimal Compose dashboard and corrected application ID.
 - The dashboard states that notification access is not requested because no `NotificationListenerService` exists. There is intentionally no capture, storage, QR pairing, encryption, or network transport in the app yet.
 - Added test-source-backed core rules for common notification categories, explicit package/category allowlists, sensitive OTP/banking exclusion by default, same-source suppression, and bounded in-memory duplicate detection. These are not connected to an Android listener or persistence layer.
+- Implemented and locally executed 11 core JUnit cases for Tink-authenticated envelopes, replay/expiry protections, stable public identities, local AEAD, OTP detection, notification filtering, and duplicate guarding. Android instrumentation for Keystore and SQLCipher remains unexecuted.
 - No Gradle wrapper, Android SDK, or Kotlin compiler is available in this environment. Builds and tests remain unverified.
 
 
