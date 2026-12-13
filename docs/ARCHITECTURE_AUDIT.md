@@ -38,6 +38,8 @@
 - Added test-source-backed core rules for common notification categories, explicit package/category allowlists, sensitive OTP/banking exclusion by default, same-source suppression, and bounded in-memory duplicate detection. These are not connected to an Android listener or persistence layer.
 - Implemented and locally executed 11 core JUnit cases for Tink-authenticated envelopes, replay/expiry protections, stable public identities, local AEAD, OTP detection, notification filtering, and duplicate guarding. Android instrumentation for Keystore and SQLCipher remains unexecuted.
 - Added the official notification listener and explicit application allowlist. The listener has no SMS or accessibility permission and does not transmit notifications. Android build/instrumentation validation remains blocked until Google Maven and SDK dependencies are reachable.
+- Implemented the in-memory pairing protocol and QR offer codec with single-use token hash checking, expiry, both-party confirmation, cancellation and revocation. Supabase atomic claim/status implementation remains pending.
+- Added Supabase relay migrations and Edge Functions for device registration, encrypted send/fetch/acknowledgement and pair revocation. They remain undepoyed and untested until a Supabase project and service-role secret are supplied.
 - No Gradle wrapper, Android SDK, or Kotlin compiler is available in this environment. Builds and tests remain unverified.
 
 

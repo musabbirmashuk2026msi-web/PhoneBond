@@ -11,7 +11,8 @@ This is an in-progress engineering workspace, not a complete app and not product
 - **Implemented:** Android/Compose launch activity, explicit feature-status display, core domain models, SafeLogger, OTP detection, notification classification/filter rules, duplicate guarding, and unit-test source.
 - **Backend draft only:** Pairing contract and PostgreSQL migration for atomic single-use pairing-token claims. Neither has been deployed or integration-tested.
 - **Listener progress:** notification capture, app allowlisting, sensitive-category opt-out, and SQLCipher history persistence are implemented but Android-build and instrumentation validation remain pending.
-- **Not yet implemented:** QR pairing, Supabase Edge Functions, FCM, synchronization, pairing UI, release pipeline.
+- **Backend drafted:** Supabase relay migrations and Edge Functions cover registration and ciphertext send/fetch/ack/revoke; they are untested until deployed.
+- **Not yet implemented:** complete pair-QR UI, FCM wake-up service, bidirectional synchronization UI/pipeline, and release pipeline.
 - The supplied ZIP was inspected: its 23 files exactly match repository `HEAD`; it omits only `.github/workflows/autopilot.yml` and contains no additional source to integrate.
 
 See:
