@@ -1,10 +1,11 @@
 # PhoneBond implementation status
 
-Updated: 2026-12-14
+Updated: 2026-12-13
 
 | Area | Status | Evidence / next gate |
 |---|---|---|
-| Android project foundation | Authored | Phase 1 Gradle files, manifest, app identity, core module |
+| Android project foundation | Authored | Compose launch activity, Android package `com.phonebond`, manifest, core module |
+| Uploaded ZIP audit/integration | Complete | All 23 archive files match `HEAD` byte-for-byte; only the repository autopilot workflow is absent from the archive |
 | OTP detector | Authored; standalone smoke-tested | 3/3 Kotlin smoke checks; Gradle/JUnit not run |
 | Redacted logger | Authored; standalone smoke-tested | 3/3 standalone checks |
 | Static privacy policy checks | Passed for current source | No READ_SMS, RECEIVE_SMS, service-role key, AD_ID, or raw Android Log; backup disabled |
@@ -14,10 +15,18 @@ Updated: 2026-12-14
 | End-to-end encryption | Not implemented | Must choose stable supported crypto API and review protocol first |
 | Notification listener / transport | Not implemented | Later phase |
 | Supabase Edge Functions | Not implemented | Later phase |
-| Android build | Not run | Current workspace lacks Gradle and Android SDK |
+| Android build | Not run | Current workspace lacks Gradle, a wrapper, and Android SDK |
 | Hardware tests | Not run | Requires two Android devices and real notification access |
-| GitHub repository | Not created | Connected GitHub integration does not expose repository-creation capability |
+| GitHub repository | Existing | `musabbirmashuk2026msi-web/PhoneBond`; only branch `main` |
 
 ## Local verification environment
 
-The available workspace has Java 21 and Kotlin compiler, but no Gradle executable, Android SDK/SDK Manager, ADB, Deno, or Supabase CLI. No Android build, Gradle test, Edge Function check, database migration, or hardware test is claimed as passing.
+The available workspace has Java 27, but no Gradle executable/wrapper, Kotlin compiler, Android SDK/SDK Manager, ADB, Deno, or Supabase CLI. No Android build, Gradle test, Edge Function check, database migration, or hardware test is claimed as passing. The repo has 24 tracked files and no Android activity before this change; the Compose dashboard added here reports unavailable functionality accurately and does not request notification access automatically.
+
+## Current worktree additions (2026-12-13)
+
+- Added a launchable Compose dashboard that states notification access is not requested because the listener is not implemented.
+- Corrected Android namespace and application ID to the requested `com.phonebond`.
+- The app deliberately does not register a notification listener or claim to pair/synchronize. Its UI states that notification content is not captured, stored, or transmitted.
+- The supplied ZIP was inspected in full. It is an exact subset of the checked-out baseline, with no unique implementation to integrate.
+- Android build and tests remain NOT RUN because the Android build toolchain is unavailable.

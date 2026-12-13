@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 
 val secrets = Properties().apply {
@@ -12,11 +13,11 @@ val secrets = Properties().apply {
 fun quotedBuildConfig(value: String): String = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 android {
-    namespace = "com.phonebond.app"
+    namespace = "com.phonebond"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.phonebond.app"
+        applicationId = "com.phonebond"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
@@ -43,6 +44,12 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3)
+    debugImplementation(libs.androidx.compose.ui.tooling)
 }
 
 if (file("google-services.json").exists()) {

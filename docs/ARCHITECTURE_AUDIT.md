@@ -30,6 +30,13 @@
 - Static source audit executed: no prohibited SMS permissions, service-role key strings, AD_ID, or raw Android Log calls in current Android/core source; backup disabled verified.
 - Gradle build/JUnit gates NOT RUN: this environment has no Gradle executable, Android SDK, or Android SDK Manager. Java 21 is installed; Java 17 is not verified.
 
+## Repository audit update (2026-12-13)
+
+- The only remote branch is `main`; the repository contains 24 tracked files and two commits. All 23 non-directory files in the supplied ZIP were compared byte-for-byte against `HEAD`; every file matches, with `.github/workflows/autopilot.yml` the sole tracked repository file absent from the ZIP. There was no unique ZIP source to merge.
+- Before this update, `:app` had no Activity or launcher intent, did not enable Compose, and used `com.phonebond.app` instead of the requested package `com.phonebond`. The app now has a minimal Compose dashboard and corrected application ID.
+- The dashboard states that notification access is not requested because no `NotificationListenerService` exists. There is intentionally no capture, storage, QR pairing, encryption, or network transport in the app yet.
+- No Gradle wrapper, Android SDK, or Kotlin compiler is available in this environment. Builds and tests remain unverified.
+
 
 ## Phase 2 additions (2026-12-14)
 
