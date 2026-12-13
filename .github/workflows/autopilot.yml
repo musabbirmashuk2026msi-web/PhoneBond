@@ -1,0 +1,28 @@
+name: ChatGPT & Codex Plugin Autopilot
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  autopilot:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: ChatGPT & Codex Plugin Autopilot
+        uses: imMamdouhaboammar/chatgpt-codex-plugin-autopilot@v2.2.0
+        with:
+          path: .
+          action: auto
+          output-dir: dist
+          fail-on-error: true
+          summary: true
+          create-pr: false
