@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,8 +47,6 @@ import kotlinx.coroutines.launch
 import com.phonebond.notification.NotificationCapturePolicy
 import com.phonebond.core.model.NotificationCategory
 import com.phonebond.backend.DeviceRegistrationRepository
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var notificationAccessEnabled by mutableStateOf(false)
@@ -82,7 +81,7 @@ class MainActivity : ComponentActivity() {
     private fun refreshNotificationAccess() {
         val enabledListeners = Settings.Secure.getString(
             contentResolver,
-            Settings.Secure.ENABLED_NOTIFICATION_LISTENERS
+            "enabled_notification_listeners"
         ).orEmpty()
         notificationAccessEnabled = enabledListeners.split(':')
             .any { component ->
@@ -299,7 +298,7 @@ private fun ApplicationSelection() {
                 var categoryMenuOpen by remember(application.packageName) {
                     mutableStateOf(false)
                 }
-                androidx.compose.material3.Box {
+                Box {
                     TextButton(onClick = { categoryMenuOpen = true }) {
                         Text(
                             categoryOverrides[application.packageName]?.displayName

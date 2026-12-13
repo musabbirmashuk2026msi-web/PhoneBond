@@ -25,7 +25,7 @@ class NotificationCapturePolicy(private val context: Context) {
     fun read(): NotificationCaptureSettings {
         val selected = preferences.getStringSet(SELECTED_PACKAGES, emptySet()).orEmpty()
         val excluded = preferences.getStringSet(EXCLUDED_PACKAGES, emptySet()).orEmpty()
-        val includedCategories = preferences.getStringSet(
+        val includedCategoryNames = preferences.getStringSet(
             INCLUDED_CATEGORIES,
             setOf(
                 NotificationCategory.SMS.name,
@@ -33,7 +33,10 @@ class NotificationCapturePolicy(private val context: Context) {
                 NotificationCategory.MESSENGER.name,
                 NotificationCategory.OTHER.name
             )
-        ).mapNotNull { name -> runCatching { NotificationCategory.valueOf(name) }.getOrNull() }.toSet()
+        ).orEmpty()
+        val includedCategories = includedCategoryNames.mapNotNull { name ->
+            runCatching { NotificationCategory.valueOf(name) }.getOrNull()
+        }.toSet()
         val overrides = JSONObject(preferences.getString(CATEGORY_OVERRIDES, "{}").orEmpty())
         val categoryOverrides = buildMap {
             for (packageName in overrides.keys()) {
