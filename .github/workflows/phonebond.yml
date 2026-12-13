@@ -1,10 +1,10 @@
-name: Android build verification
+name: PhoneBond Android build
 
-on:
+'on':
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:
+  workflow_dispatch: {}
 
 permissions:
   contents: read
