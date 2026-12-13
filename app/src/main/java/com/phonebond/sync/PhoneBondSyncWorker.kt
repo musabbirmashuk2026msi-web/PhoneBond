@@ -77,7 +77,7 @@ class PhoneBondSyncWorker(
                 val response = http.newCall(request).execute()
                 response.use {
                     if (it.isSuccessful) {
-                        queue.markDelivered(record.messageId)
+                        queue.markUploaded(record.messageId)
                     } else {
                         hadFailure = true
                         val delay = backoffMillis(record.attemptCount)
@@ -92,11 +92,6 @@ class PhoneBondSyncWorker(
                 }
             }
 
-            fetchAndRecordAcknowledgements(
-                baseUrl,
-                credential,
-                http
-            )
         } catch (_: Exception) {
             hadFailure = true
         } finally {
@@ -106,61 +101,6 @@ class PhoneBondSyncWorker(
         if (hadFailure) Result.retry() else Result.success()
     }
 
-    private fun fetchAndRecordAcknowledgements(
-        baseUrl: String,
-        credential: String,
-        http: OkHttpClient
-    ) {
-        val fetchJson = """{"limit":100}"""
-        val fetchRequest = Request.Builder()
-            .url("$baseUrl/functions/v1/fetch-pending")
-            .header("x-phonebond-device-token", credential)
-            .header("apikey", BuildConfig.SUPABASE_ANON_KEY)
-            .post(fetchJson.toRequestBody("application/json".toMediaType()))
-            .build()
-        http.newCall(fetchRequest).execute().use { response ->
-            if (!response.isSuccessful) return
-            val payload = JSONObject(response.body?.string().orEmpty())
-            val messages = payload.optJSONArray("messages") ?: return
-            for (index in 0 until messages.length()) {
-                val message = messages.getJSONObject(index)
-                val envelope = EncryptedEnvelopeRecord(
-                    messageId = message.optString("id"),
-                    senderDeviceId = message.optString("sender_device_id"),
-                    recipientDeviceId = message.optString("recipient_device_id"),
-                    senderKeyVersion = message.optInt("sender_key_version"),
-                    recipientKeyVersion = message.optInt("recipient_key_version"),
-                    messageType = message.optString("message_type"),
-                    metadataBase64 = message.optString("metadata"),
-                    ciphertextBase64 = message.optString("ciphertext"),
-                    signatureBase64 = message.optString("signature")
-                )
-                if (envelope.messageId.isBlank()) continue
-
-                val ackJson = JSONObject().put("message_id", envelope.messageId).toString()
-                val ackRequest = Request.Builder()
-                    .url("$baseUrl/functions/v1/ack-message")
-                    .header("x-phonebond-device-token", credential)
-                    .header("apikey", BuildConfig.SUPABASE_ANON_KEY)
-                    .post(ackJson.toRequestBody("application/json".toMediaType()))
-                    .build()
-                http.newCall(ackRequest).execute().close()
-            }
-        }
-    }
-
     private fun backoffMillis(attempt: Int): Long =
         (30_000L * (1L shl attempt.coerceIn(0, 5))).coerceAtMost(30 * 60 * 1_000L)
-
-    private data class EncryptedEnvelopeRecord(
-        val messageId: String,
-        val senderDeviceId: String,
-        val recipientDeviceId: String,
-        val senderKeyVersion: Int,
-        val recipientKeyVersion: Int,
-        val messageType: String,
-        val metadataBase64: String,
-        val ciphertextBase64: String,
-        val signatureBase64: String
-    )
 }

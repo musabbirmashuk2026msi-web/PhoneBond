@@ -15,9 +15,11 @@ Updated: 2026-12-13
 | Gradle wrapper | Authored | Gradle 8.10.2 wrapper scripts and properties added; Android AGP artifact resolution unavailable from this environment |
 | Pairing session protocol | Authored; core-tested | QR offer codec, 32-byte single-use token, fixed SHA-256 token hash, expiry, claim, confirmation, cancellation and revocation |
 | Supabase relay schema/functions | Authored; not deployed | PostgreSQL relay tables, RLS, idempotent enqueue RPC, registration, relay send/fetch/ack and revocation functions |
-| Offline synchronization | Authored; not build-tested | SQLCipher Room queue, exponential retry, 15-minute WorkManager fallback, FCM data-only wake-up |
-| Android UI | Partial | Compose status/app-selection dashboard, notification access onboarding; pairing/history/device/settings screens remain |
+| Offline synchronization | Partial; not build-tested | SQLCipher Room queue, upload retry, 15-minute WorkManager fallback, data-only FCM wake-up; inbound decrypt/process/ack and outgoing enqueue are not wired |
+| Android UI | Partial | Compose dashboard, notification access/app/category controls, local encrypted history; QR scan/generation and device management remain |
 | Documentation | Authored | Security, privacy, pairing, backend, Firebase, Supabase, build, testing and troubleshooting guides present |
+| APK/AAB generation | Not run | Workflow configured to build debug APK and release AAB, but no successful CI run/artifacts yet |
+| Android build | Blocked in current shell | Google Maven DNS/TLS unavailable; GitHub Actions currently returns `action_required` without jobs |
 | Redacted logger | Authored; standalone smoke-tested | 3/3 standalone checks |
 | Static privacy policy checks | Passed for current source | No READ_SMS, RECEIVE_SMS, service-role key, AD_ID, or raw Android Log; backup disabled |
 | Pairing data model | Drafted | SQL migration added in Phase 2; requires PostgreSQL integration tests |

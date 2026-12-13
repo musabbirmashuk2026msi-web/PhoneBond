@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.provider.Settings
 import android.content.pm.PackageManager
+import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -23,17 +24,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.phonebond.database.EncryptedDatabaseProvider
+import com.phonebond.database.NotificationRecordEntity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.TextButton
+import kotlinx.coroutines.launch
 import com.phonebond.notification.NotificationCapturePolicy
+import com.phonebond.core.model.NotificationCategory
 
 class MainActivity : ComponentActivity() {
     private var notificationAccessEnabled by mutableStateOf(false)
@@ -82,6 +93,12 @@ private fun Dashboard(
     notificationAccessEnabled: Boolean,
     onOpenNotificationAccess: () -> Unit
 ) {
+    var showHistory by remember { mutableStateOf(false) }
+    if (showHistory) {
+        NotificationHistory(onBack = { showHistory = false })
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -118,6 +135,9 @@ private fun Dashboard(
         }
 
         ApplicationSelection()
+        Button(onClick = { showHistory = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("Notification history")
+        }
 
         StatusCard(
             title = "Device pairing",
@@ -127,7 +147,7 @@ private fun Dashboard(
         StatusCard(
             title = "Synchronization",
             status = "Inactive",
-            details = "No notifications are captured, stored, or transmitted by this build."
+            details = "Notifications are stored locally in encrypted history. Device pairing and forwarding are not yet connected."
         )
         Text(
             text = "Privacy",
@@ -141,8 +161,10 @@ private fun Dashboard(
         )
     }
 
-    @androidx.compose.runtime.Composable
-    private fun ApplicationSelection() {
+}
+
+@androidx.compose.runtime.Composable
+private fun ApplicationSelection() {
         val context = LocalContext.current
         val policy = remember { NotificationCapturePolicy(context) }
         val initialSettings = remember { policy.read() }
@@ -152,18 +174,22 @@ private fun Dashboard(
         var excludeSensitive by remember {
             mutableStateOf(initialSettings.excludeSensitive)
         }
+        var includedCategories by remember {
+            mutableStateOf(initialSettings.includedCategories)
+        }
+        var categoryOverrides by remember {
+            mutableStateOf(initialSettings.categoryOverrides)
+        }
         val applications = remember {
-            runCatching {
-                context.packageManager
-                    .getInstalledApplications(PackageManager.GET_META_DATA)
-                    .filter { it.enabled && it.packageName != context.packageName }
-                    .sortedBy {
-                        context.packageManager
-                            .getApplicationLabel(it)
-                            .toString()
-                            .lowercase()
-                    }
-            }.getOrDefault(emptyList())
+            context.packageManager
+                .getInstalledApplications(PackageManager.GET_META_DATA)
+                .filter { it.enabled && it.packageName != context.packageName }
+                .sortedBy {
+                    context.packageManager
+                        .getApplicationLabel(it)
+                        .toString()
+                        .lowercase()
+                }
         }
 
         Text(
@@ -187,6 +213,26 @@ private fun Dashboard(
                 }
             )
             Text("Exclude OTP and banking notifications")
+        }
+        Text("Notification categories", style = MaterialTheme.typography.titleSmall)
+        NotificationCategory.entries.forEach { category ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Checkbox(
+                    checked = category in includedCategories,
+                    onCheckedChange = { enabled ->
+                        includedCategories = if (enabled) {
+                            includedCategories + category
+                        } else {
+                            includedCategories - category
+                        }
+                        policy.setIncludedCategories(includedCategories)
+                    }
+                )
+                Text(category.displayName)
+            }
         }
         applications.take(100).forEach { application ->
             val label = runCatching {
@@ -212,7 +258,98 @@ private fun Dashboard(
                     Text(label, fontWeight = FontWeight.Medium)
                     Text(application.packageName, style = MaterialTheme.typography.bodySmall)
                 }
+                var categoryMenuOpen by remember(application.packageName) {
+                    mutableStateOf(false)
+                }
+                androidx.compose.material3.Box {
+                    TextButton(onClick = { categoryMenuOpen = true }) {
+                        Text(
+                            categoryOverrides[application.packageName]?.displayName
+                                ?: "Other"
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = categoryMenuOpen,
+                        onDismissRequest = { categoryMenuOpen = false }
+                    ) {
+                        NotificationCategory.entries.forEach { category ->
+                            DropdownMenuItem(
+                                text = { Text(category.displayName) },
+                                onClick = {
+                                    categoryOverrides =
+                                        categoryOverrides + (application.packageName to category)
+                                    policy.setCategoryOverride(application.packageName, category)
+                                    categoryMenuOpen = false
+                                }
+                            )
+                        }
+                    }
+                }
             }
+        }
+}
+
+@androidx.compose.runtime.Composable
+private fun NotificationHistory(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var history by remember { mutableStateOf<List<NotificationRecordEntity>>(emptyList()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        val result = runCatching {
+            withContext(Dispatchers.IO) {
+                EncryptedDatabaseProvider(context).use { provider ->
+                    provider.database.notificationRecords().getRecent(100)
+                }
+            }
+        }
+        result.onSuccess { history = it }
+        result.onFailure { error = "Encrypted history is unavailable on this device." }
+        loading = false
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Button(onClick = onBack) { Text("Back") }
+        Text("Notification history", style = MaterialTheme.typography.headlineMedium)
+        TextButton(
+            onClick = {
+                scope.launch {
+                    val cleared = runCatching {
+                        withContext(Dispatchers.IO) {
+                            EncryptedDatabaseProvider(context).use { provider ->
+                                provider.database.notificationRecords().clear()
+                            }
+                        }
+                    }
+                    cleared.onSuccess { history = emptyList() }
+                    cleared.onFailure { error = "Could not clear encrypted history." }
+                }
+            },
+            enabled = history.isNotEmpty()
+        ) {
+            Text("Clear all history")
+        }
+        if (loading) Text("Loading encrypted local history…")
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (!loading && error == null && history.isEmpty()) {
+            Text("No notifications have been stored.")
+        }
+        history.forEach { record ->
+            StatusCard(
+                title = "${record.appName} · ${record.category}",
+                status = if (record.isRemote) "Remote" else "This device",
+                details = listOf(record.title, record.content)
+                    .filter { it.isNotBlank() }
+                    .joinToString("\n")
+            )
         }
     }
 }

@@ -11,7 +11,7 @@ interface SyncQueueDao {
     suspend fun enqueue(record: SyncQueueEntity): Long
 
     @Query(
-        "SELECT * FROM sync_queue WHERE state != 'DELIVERED' " +
+        "SELECT * FROM sync_queue WHERE state = 'PENDING' " +
             "AND expiresAtEpochMs > :nowEpochMs " +
             "AND nextAttemptEpochMs <= :nowEpochMs " +
             "ORDER BY createdAtEpochMs ASC LIMIT :limit"
@@ -27,8 +27,8 @@ interface SyncQueueDao {
         lastErrorSafe: String?
     )
 
-    @Query("UPDATE sync_queue SET state='DELIVERED', lastErrorSafe=NULL WHERE messageId=:messageId")
-    suspend fun markDelivered(messageId: String)
+    @Query("UPDATE sync_queue SET state='UPLOADED', lastErrorSafe=NULL WHERE messageId=:messageId")
+    suspend fun markUploaded(messageId: String)
 
     @Query("DELETE FROM sync_queue WHERE expiresAtEpochMs <= :nowEpochMs")
     suspend fun deleteExpired(nowEpochMs: Long)

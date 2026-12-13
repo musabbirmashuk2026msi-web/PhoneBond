@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,4 +20,12 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: android-actions/setup-android@v3
-      - run: chmod +x gradlew && ./gradlew testDebugUnitTest assembleDebug --stacktrace
+      - run: chmod +x gradlew && ./gradlew testDebugUnitTest assembleDebug bundleRelease --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phonebond-android-builds
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 14

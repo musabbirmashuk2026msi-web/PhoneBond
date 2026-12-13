@@ -171,7 +171,7 @@ data class MessageMetadata(
     val messageType: String,
     val protocolVersion: Int = PROTOCOL_VERSION
 ) {
-    internal fun encode(): ByteArray = encode {
+    fun encode(): ByteArray = encode {
         validate()
         writeInt(protocolVersion)
         writeField(messageId)

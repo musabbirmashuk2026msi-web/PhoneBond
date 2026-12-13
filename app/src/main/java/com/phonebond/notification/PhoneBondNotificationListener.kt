@@ -19,6 +19,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import java.util.UUID
+import com.phonebond.core.logging.SafeLogger
 
 class PhoneBondNotificationListener : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -29,7 +30,15 @@ class PhoneBondNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        databaseProvider = runCatching { EncryptedDatabaseProvider(applicationContext) }.getOrNull()
+        databaseProvider = try {
+            EncryptedDatabaseProvider(applicationContext)
+        } catch (failure: Exception) {
+            SafeLogger.e(
+                "NotificationListener",
+                "Encrypted database initialization failed (${failure.javaClass.simpleName})"
+            )
+            null
+        }
     }
 
     override fun onListenerDisconnected() {
@@ -74,8 +83,12 @@ class PhoneBondNotificationListener : NotificationListenerService() {
             content = fullContent,
             postedAtEpochMs = notification.postTime
         )
-        val classified = NotificationClassifier.classify(candidate)
         val capturePolicy = NotificationCapturePolicy(applicationContext)
+        val settings = capturePolicy.read()
+        val classified = NotificationClassifier.classify(
+            candidate,
+            categoryOverrides = settings.categoryOverrides
+        )
         if (!capturePolicy.shouldCapture(
                 packageName,
                 classified.category,
@@ -122,7 +135,14 @@ class PhoneBondNotificationListener : NotificationListenerService() {
                 dedupeFingerprint = fingerprint,
                 isRemote = false
             )
-            provider.database.notificationRecords().insert(record)
+            try {
+                provider.database.notificationRecords().insert(record)
+            } catch (failure: Exception) {
+                SafeLogger.e(
+                    "NotificationListener",
+                    "Could not store notification (${failure.javaClass.simpleName})"
+                )
+            }
         }
     }
 

@@ -41,6 +41,7 @@
 - Implemented the in-memory pairing protocol and QR offer codec with single-use token hash checking, expiry, both-party confirmation, cancellation and revocation. Supabase atomic claim/status implementation remains pending.
 - Added Supabase relay migrations and Edge Functions for device registration, encrypted send/fetch/acknowledgement and pair revocation. They remain undepoyed and untested until a Supabase project and service-role secret are supplied.
 - Added a durable Room queue, periodic WorkManager fallback and data-only FCM wake-up. Android decryption/storage presentation for fetched envelopes remains a follow-up implementation gate.
+- The sync worker does not acknowledge fetched messages. At this stage it only uploads eligible encrypted queue records; listener-to-queue encryption and remote processing are not wired, so bidirectional sync is not claimed.
 - No Gradle wrapper, Android SDK, or Kotlin compiler is available in this environment. Builds and tests remain unverified.
 
 
