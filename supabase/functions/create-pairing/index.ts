@@ -22,6 +22,18 @@ Deno.serve(async (request) => {
     }
     const publicKey = Uint8Array.from(atob(body.initiator_public_key), (c) => c.charCodeAt(0));
     if (publicKey.length < 32 || publicKey.length > 16384) throw new Error("invalid_request");
+    const registeredIdentity = await supabase
+      .from("devices")
+      .select("public_hybrid_keyset,revoked_at")
+      .eq("id", initiator.id)
+      .is("revoked_at", null)
+      .maybeSingle();
+    if (registeredIdentity.error || !registeredIdentity.data) throw new Error("device_unavailable");
+    const registeredKey = fromPostgresBytea(registeredIdentity.data.public_hybrid_keyset);
+    if (registeredKey.length !== publicKey.length ||
+        registeredKey.some((byte, index) => byte !== publicKey[index])) {
+      throw new Error("device_key_mismatch");
+    }
     const pairingId = crypto.randomUUID();
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 10 * 60 * 1000);

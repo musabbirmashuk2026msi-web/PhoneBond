@@ -10,6 +10,9 @@ interface NotificationRecordDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(record: NotificationRecordEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun insertSync(record: NotificationRecordEntity): Long
+
     @Query("SELECT * FROM notification_history ORDER BY postedAtEpochMs DESC LIMIT :limit")
     suspend fun getRecent(limit: Int): List<NotificationRecordEntity>
 

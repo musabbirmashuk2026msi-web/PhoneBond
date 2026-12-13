@@ -6,12 +6,22 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Base64
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import com.phonebond.core.model.NotificationCategory
 import com.phonebond.core.notification.NotificationCandidate
 import com.phonebond.core.notification.NotificationClassifier
 import com.phonebond.core.notification.DuplicateNotificationGuard
+import com.phonebond.core.security.AuthenticatedMessageCrypto
+import com.phonebond.core.security.EncryptedMessageEnvelope
+import com.phonebond.core.security.MessageMetadata
+import com.phonebond.core.security.PhoneBondCrypto
 import com.phonebond.database.EncryptedDatabaseProvider
 import com.phonebond.database.NotificationRecordEntity
+import com.phonebond.database.SyncQueueEntity
+import com.phonebond.sync.PhoneBondSyncWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,6 +30,7 @@ import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import java.util.UUID
 import com.phonebond.core.logging.SafeLogger
+import org.json.JSONObject
 
 class PhoneBondNotificationListener : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -136,13 +147,101 @@ class PhoneBondNotificationListener : NotificationListenerService() {
                 isRemote = false
             )
             try {
-                provider.database.notificationRecords().insert(record)
+                val inserted = provider.database.notificationRecords().insert(record)
+                if (inserted != -1L) enqueueForPairedDevices(provider, record)
             } catch (failure: Exception) {
                 SafeLogger.e(
                     "NotificationListener",
                     "Could not store notification (${failure.javaClass.simpleName})"
                 )
             }
+        }
+    }
+
+    private suspend fun enqueueForPairedDevices(
+        provider: EncryptedDatabaseProvider,
+        record: NotificationRecordEntity
+    ) {
+        val peers = provider.database.pairedDevices().getAll()
+        if (peers.isEmpty()) return
+        val queue = provider.database.syncQueue()
+        val now = System.currentTimeMillis()
+        var queued = false
+        for (peer in peers) {
+            try {
+                val peerIdentity = PhoneBondCrypto.fromPublicKeysets(
+                    peer.deviceId,
+                    peer.keyVersion,
+                    Base64.decode(peer.hybridKeysetBase64, Base64.NO_WRAP),
+                    Base64.decode(peer.signingKeysetBase64, Base64.NO_WRAP)
+                )
+                val messageId = UUID.randomUUID().toString()
+                val expiresAt = now + 24 * 60 * 60 * 1_000L
+                val metadata = MessageMetadata(
+                    messageId = messageId,
+                    senderDeviceId = provider.deviceIdentity.deviceId,
+                    recipientDeviceId = peer.deviceId,
+                    issuedAtEpochMs = now,
+                    expiresAtEpochMs = expiresAt,
+                    senderKeyVersion = provider.deviceIdentity.keyVersion,
+                    recipientKeyVersion = peer.keyVersion,
+                    messageType = "notification.v1"
+                )
+                val plaintext = JSONObject()
+                    .put("package_name", record.packageName)
+                    .put("app_name", record.appName)
+                    .put("category", record.category)
+                    .put("title", record.title)
+                    .put("content", record.content)
+                    .put("posted_at", record.postedAtEpochMs)
+                    .put("source_device_name", record.sourceDeviceName)
+                    .toString()
+                    .toByteArray(Charsets.UTF_8)
+                val envelope = try {
+                    AuthenticatedMessageCrypto.seal(
+                        plaintext,
+                        metadata,
+                        peerIdentity,
+                        provider.deviceIdentity,
+                        now
+                    )
+                } finally {
+                    plaintext.fill(0)
+                }
+                val inserted = queue.enqueue(
+                    SyncQueueEntity(
+                        messageId = messageId,
+                        recipientDeviceId = peer.deviceId,
+                        envelopeBytesBase64 = Base64.encodeToString(
+                            envelope.encode(),
+                            Base64.NO_WRAP
+                        ),
+                        metadataBytesBase64 = Base64.encodeToString(
+                            envelope.metadata.encode(),
+                            Base64.NO_WRAP
+                        ),
+                        state = "PENDING",
+                        attemptCount = 0,
+                        nextAttemptEpochMs = now,
+                        expiresAtEpochMs = expiresAt,
+                        lastErrorSafe = null,
+                        createdAtEpochMs = now
+                    )
+                )
+                queued = queued || inserted != -1L
+            } catch (failure: Exception) {
+                SafeLogger.e(
+                    "NotificationListener",
+                    "Could not encrypt notification for paired device (${failure.javaClass.simpleName})"
+                )
+            }
+        }
+        if (queued) {
+            WorkManager.getInstance(applicationContext).enqueueUniqueWork(
+                "phonebond-sync",
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
+                OneTimeWorkRequestBuilder<PhoneBondSyncWorker>().build()
+            )
         }
     }
 

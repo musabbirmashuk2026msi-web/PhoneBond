@@ -214,7 +214,7 @@ data class MessageMetadata(
     }
 
     companion object {
-        internal fun decode(bytes: ByteArray): MessageMetadata = read(bytes) {
+        fun decode(bytes: ByteArray): MessageMetadata = read(bytes) {
             val version = readInt()
             val messageId = readField()
             val senderDeviceId = readField()

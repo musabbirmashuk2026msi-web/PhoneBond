@@ -56,7 +56,7 @@ class EncryptedDatabaseProvider(context: Context) : AutoCloseable {
             DATABASE_NAME
         )
             .openHelperFactory(SupportOpenHelperFactory(databasePassphrase))
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
     }
 
@@ -161,6 +161,31 @@ class EncryptedDatabaseProvider(context: Context) : AutoCloseable {
                 database.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_sync_queue_expiresAtEpochMs` " +
                         "ON `sync_queue` (`expiresAtEpochMs`)"
+                )
+            }
+        }
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `paired_devices` (" +
+                        "`deviceId` TEXT NOT NULL, `displayName` TEXT NOT NULL, " +
+                        "`keyVersion` INTEGER NOT NULL, `hybridKeysetBase64` TEXT NOT NULL, " +
+                        "`signingKeysetBase64` TEXT NOT NULL, `safetyNumber` TEXT NOT NULL, " +
+                        "`pairedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`deviceId`))"
+                )
+            }
+        }
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `accepted_messages` (" +
+                        "`senderDeviceId` TEXT NOT NULL, `messageId` TEXT NOT NULL, " +
+                        "`expiresAtEpochMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`senderDeviceId`, `messageId`))"
+                )
+                database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_accepted_messages_expiresAtEpochMs` " +
+                        "ON `accepted_messages` (`expiresAtEpochMs`)"
                 )
             }
         }

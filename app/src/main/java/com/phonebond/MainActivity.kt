@@ -1,5 +1,8 @@
 package com.phonebond
 
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.content.ComponentName
 import android.content.Intent
@@ -7,12 +10,16 @@ import android.provider.Settings
 import android.content.pm.PackageManager
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -43,13 +50,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
 import kotlinx.coroutines.launch
 import com.phonebond.notification.NotificationCapturePolicy
 import com.phonebond.core.model.NotificationCategory
 import com.phonebond.backend.DeviceRegistrationRepository
+import com.phonebond.backend.PairingRepository
+import com.phonebond.backend.PairingRole
+import com.phonebond.backend.PendingPairing
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.Alignment
 
 class MainActivity : ComponentActivity() {
     private var notificationAccessEnabled by mutableStateOf(false)
+    private var notificationDisplayAllowed by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,8 +83,12 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     Dashboard(
                         notificationAccessEnabled = notificationAccessEnabled,
+                        notificationDisplayAllowed = notificationDisplayAllowed,
                         onOpenNotificationAccess = {
                             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        },
+                        onRequestNotificationPermission = {
+                            requestNotificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         }
                     )
                 }
@@ -87,17 +110,34 @@ class MainActivity : ComponentActivity() {
             .any { component ->
                 ComponentName.unflattenFromString(component)?.packageName == packageName
             }
+        notificationDisplayAllowed = Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
     }
+
+    private val requestNotificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            notificationDisplayAllowed = Build.VERSION.SDK_INT < 33 ||
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        }
 }
 
 @androidx.compose.runtime.Composable
 private fun Dashboard(
     notificationAccessEnabled: Boolean,
-    onOpenNotificationAccess: () -> Unit
+    notificationDisplayAllowed: Boolean,
+    onOpenNotificationAccess: () -> Unit,
+    onRequestNotificationPermission: () -> Unit
 ) {
     var showHistory by remember { mutableStateOf(false) }
+    var showPairing by remember { mutableStateOf(false) }
     if (showHistory) {
         NotificationHistory(onBack = { showHistory = false })
+        return
+    }
+    if (showPairing) {
+        PairingScreen(onBack = { showPairing = false })
         return
     }
 
@@ -135,22 +175,39 @@ private fun Dashboard(
                 Text("Open notification access settings")
             }
         }
+        StatusCard(
+            title = "Remote notification display",
+            status = if (notificationDisplayAllowed) "Allowed" else "Not allowed",
+            details = if (notificationDisplayAllowed) {
+                "PhoneBond can show notifications received from a paired device."
+            } else {
+                "Local encrypted history still works, but remote notifications will not appear until Android notification permission is granted."
+            }
+        )
+        if (!notificationDisplayAllowed && android.os.Build.VERSION.SDK_INT >= 33) {
+            Button(onClick = onRequestNotificationPermission, modifier = Modifier.fillMaxWidth()) {
+                Text("Allow PhoneBond notifications")
+            }
+        }
 
         ApplicationSelection()
         Button(onClick = { showHistory = true }, modifier = Modifier.fillMaxWidth()) {
             Text("Notification history")
         }
+        Button(onClick = { showPairing = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("Pair and manage devices")
+        }
         DeviceRegistrationCard()
 
         StatusCard(
             title = "Device pairing",
-            status = "Not available yet",
-            details = "QR pairing and device authentication have not been implemented in this build."
+            status = "Manage in pairing",
+            details = "Create or scan a time-limited QR offer, compare the safety number, and confirm on both devices."
         )
         StatusCard(
             title = "Synchronization",
-            status = "Inactive",
-            details = "Notifications are stored locally in encrypted history. Device pairing and forwarding are not yet connected."
+            status = "Ready when paired",
+            details = "Captured notifications are encrypted for each confirmed peer and queued locally. Delivery requires the configured Supabase relay and network access."
         )
         Text(
             text = "Privacy",
@@ -158,12 +215,272 @@ private fun Dashboard(
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = "PhoneBond does not request SMS or accessibility permissions. " +
-                "This build requests notification access only from the Android settings screen.",
+            text = "PhoneBond does not request SMS or accessibility permissions. Notification access is enabled in Android settings; camera permission is used only for QR scanning, and notification permission only for remote display.",
             style = MaterialTheme.typography.bodyMedium
         )
     }
+}
 
+@androidx.compose.runtime.Composable
+private fun PairingScreen(onBack: () -> Unit) {
+        val context = LocalContext.current
+        val repository = remember { PairingRepository(context) }
+        val scope = rememberCoroutineScope()
+        var pending by remember { mutableStateOf<PendingPairing?>(null) }
+        var devices by remember { mutableStateOf(emptyList<com.phonebond.database.PairedDeviceEntity>()) }
+        var status by remember { mutableStateOf<String?>(null) }
+        var busy by remember { mutableStateOf(false) }
+        var safetyVerified by remember { mutableStateOf(false) }
+        var revokeTarget by remember { mutableStateOf<com.phonebond.database.PairedDeviceEntity?>(null) }
+
+        val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
+            val contents = result.contents ?: return@rememberLauncherForActivityResult
+            busy = true
+            status = null
+            scope.launch {
+                try {
+                    pending = repository.claimOffer(contents)
+                    status = "Offer claimed. Compare the safety number on both devices."
+                    safetyVerified = false
+                } catch (failure: Exception) {
+                    status = "Could not claim that pairing offer (${failure.javaClass.simpleName})."
+                } finally {
+                    busy = false
+                }
+            }
+        }
+
+        LaunchedEffect(Unit) {
+            try {
+                pending = repository.getPending()
+                devices = repository.listPairedDevices()
+            } catch (_: Exception) {
+                status = "Could not load local pairing state."
+            }
+        }
+        val qrBitmap = remember(pending?.offer) {
+            pending?.takeIf { it.role == PairingRole.INITIATOR }?.let {
+                createPairingQr(it.offer)
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Button(onClick = onBack) { Text("Back") }
+            Text("Pair and manage devices", style = MaterialTheme.typography.headlineMedium)
+            Text(
+                "Pair only with someone who can compare the same safety number in person. The QR contains a short-lived, single-use secret.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                "Register this phone on the dashboard before pairing. The backend must be configured and reachable.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            if (pending == null) {
+                Button(
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        status = null
+                        scope.launch {
+                            try {
+                                pending = repository.createOffer()
+                                status = "Show this QR code to the other PhoneBond device."
+                            } catch (failure: Exception) {
+                                status = "Could not create pairing offer (${failure.javaClass.simpleName}). Check backend configuration."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (busy) "Working…" else "Create pairing QR")
+                }
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = {
+                        scanner.launch(
+                            ScanOptions()
+                                .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                .setPrompt("Scan a PhoneBond pairing QR")
+                                .setBeepEnabled(false)
+                                .setOrientationLocked(false)
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Scan pairing QR")
+                }
+            }
+
+            pending?.let { active ->
+                Text(
+                    if (active.role == PairingRole.INITIATOR) "Pairing offer" else "Pairing request",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                if (active.role == PairingRole.INITIATOR && qrBitmap != null) {
+                    Image(
+                        bitmap = qrBitmap.asImageBitmap(),
+                        contentDescription = "Time-limited PhoneBond pairing QR code",
+                        modifier = Modifier
+                            .size(260.dp)
+                            .align(Alignment.CenterHorizontally)
+                    )
+                    Text(
+                        "Expires ${java.time.Instant.ofEpochMilli(active.expiresAtEpochMs)}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                } else if (active.peerDeviceId == null) {
+                    Text("Waiting for the peer to scan this offer.")
+                }
+                active.safetyNumber?.let { number ->
+                    StatusCard(
+                        title = "Safety number",
+                        status = "Compare on both devices",
+                        details = number
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = safetyVerified,
+                            onCheckedChange = { safetyVerified = it }
+                        )
+                        Text("The safety number matches on both devices")
+                    }
+                    Button(
+                        enabled = safetyVerified && !busy,
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val progress = repository.confirmSafetyNumber()
+                                    pending = repository.getPending()
+                                    status = if (progress.status == "confirmed") {
+                                        "Pairing confirmed and saved on this device."
+                                    } else {
+                                        "Confirmation recorded. Waiting for the other device."
+                                    }
+                                    if (pending == null) devices = repository.listPairedDevices()
+                                    safetyVerified = false
+                                } catch (failure: Exception) {
+                                    status = "Could not confirm pairing (${failure.javaClass.simpleName})."
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Confirm safety number")
+                    }
+                }
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val progress = repository.refreshPending()
+                                pending = repository.getPending()
+                                if (pending == null) devices = repository.listPairedDevices()
+                                status = if (progress.status == "confirmed") {
+                                    "Pairing confirmed and saved on this device."
+                                } else {
+                                    "Pairing status: ${progress.status}."
+                                }
+                            } catch (failure: Exception) {
+                                status = "Could not refresh pairing status (${failure.javaClass.simpleName})."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Refresh pairing status")
+                }
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                repository.cancelPending()
+                                pending = null
+                                status = "Pairing cancelled."
+                            } catch (failure: Exception) {
+                                status = "Could not cancel pairing (${failure.javaClass.simpleName})."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                ) {
+                    Text("Cancel pairing")
+                }
+            }
+            status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+
+            Text("Paired devices", style = MaterialTheme.typography.titleLarge)
+            if (devices.isEmpty()) Text("No confirmed devices are saved on this phone.")
+            devices.forEach { device ->
+                StatusCard(
+                    title = device.displayName,
+                    status = "Paired",
+                    details = "ID ${device.deviceId}\nSafety number ${device.safetyNumber}"
+                )
+                OutlinedButton(onClick = { revokeTarget = device }) {
+                    Text("Unpair ${device.displayName}")
+                }
+            }
+        }
+
+        revokeTarget?.let { device ->
+            AlertDialog(
+                onDismissRequest = { revokeTarget = null },
+                title = { Text("Unpair device?") },
+                text = { Text("This revokes relay access and removes this device from local pairing records.") },
+                confirmButton = {
+                    TextButton(
+                        enabled = !busy,
+                        onClick = {
+                            revokeTarget = null
+                            busy = true
+                            scope.launch {
+                                try {
+                                    repository.revokePeer(device.deviceId)
+                                    devices = repository.listPairedDevices()
+                                    status = "Device unpaired."
+                                } catch (failure: Exception) {
+                                    status = "Could not unpair device (${failure.javaClass.simpleName})."
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        }
+                    ) { Text("Unpair") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { revokeTarget = null }) { Text("Keep paired") }
+                }
+            )
+        }
+    }
+
+private fun createPairingQr(value: String): Bitmap = QRCodeWriter()
+    .encode(value, BarcodeFormat.QR_CODE, 720, 720)
+    .let { matrix ->
+        Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888).also { bitmap ->
+            val pixels = IntArray(matrix.width * matrix.height) { index ->
+                if (matrix[index % matrix.width, index / matrix.width]) Color.BLACK else Color.WHITE
+            }
+            bitmap.setPixels(pixels, 0, matrix.width, 0, 0, matrix.width, matrix.height)
+        }
 }
 
 @androidx.compose.runtime.Composable

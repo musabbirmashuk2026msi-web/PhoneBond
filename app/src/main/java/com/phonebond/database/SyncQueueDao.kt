@@ -33,6 +33,9 @@ interface SyncQueueDao {
     @Query("DELETE FROM sync_queue WHERE expiresAtEpochMs <= :nowEpochMs")
     suspend fun deleteExpired(nowEpochMs: Long)
 
+    @Query("DELETE FROM sync_queue WHERE recipientDeviceId = :recipientDeviceId")
+    suspend fun deleteForRecipient(recipientDeviceId: String)
+
     @Query("DELETE FROM sync_queue")
     suspend fun clear()
 }
