@@ -1,6 +1,6 @@
 # PhoneBond implementation status
 
-Updated: 2026-12-14 (commit `5fea504`)
+Updated: 2026-12-14 (commit `9e38696`)
 
 ## Status summary
 
@@ -43,4 +43,4 @@ The Android project has core crypto, notification capture, QR pairing UI and a b
 
 ## Previous build artifacts (not current source)
 
-The previous successful run is [49167233137](https://github.com/musabbirmashuk2026msi-web/PhoneBond/actions/runs/49167233137), built from commit `7589518`. Its artifacts contain a debug APK and unsigned release AAB, but do **not** include the newer pairing and bidirectional synchronization implementation. Do not treat them as current PhoneBond builds.
+The previous successful run is [49167233137](https://github.com/musabbirmashuk2026msi-web/PhoneBond/actions/runs/49167233137), built from commit `7589518`. Its artifact is available from the run's **Artifacts** section and contains a debug APK (36,529,541 bytes; SHA-256 `6878cddb4e5edfad6c969626185fa1db6838e6d008793ccf174f31801f25da60`) and unsigned release AAB. APK manifest inspection confirms package `com.phonebond`; its source build configuration is version `0.1.0` / versionCode `1`, debug. This APK does **not** include the newer pairing and bidirectional synchronization implementation. Do not treat it as a build of current `main` or as production-ready.
