@@ -19,6 +19,15 @@ See:
 - [`docs/ARCHITECTURE_AUDIT.md`](docs/ARCHITECTURE_AUDIT.md)
 - [`docs/backend/PAIRING_CONTRACT.md`](docs/backend/PAIRING_CONTRACT.md)
 - [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md)
+- [`docs/SECURITY.md`](docs/SECURITY.md)
+- [`docs/PRIVACY.md`](docs/PRIVACY.md)
+- [`docs/PAIRING.md`](docs/PAIRING.md)
+- [`docs/BACKEND_SETUP.md`](docs/BACKEND_SETUP.md)
+- [`docs/FIREBASE_SETUP.md`](docs/FIREBASE_SETUP.md)
+- [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md)
+- [`docs/BUILD_AND_RELEASE.md`](docs/BUILD_AND_RELEASE.md)
+- [`docs/TESTING.md`](docs/TESTING.md)
+- [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md)
 
 ## Requirements
 

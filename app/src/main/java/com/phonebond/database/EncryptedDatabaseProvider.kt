@@ -3,6 +3,8 @@ package com.phonebond.database
 import android.content.Context
 import android.util.Base64
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeysetHandle
 import com.google.crypto.tink.aead.AeadKeyTemplates
@@ -54,6 +56,7 @@ class EncryptedDatabaseProvider(context: Context) : AutoCloseable {
             DATABASE_NAME
         )
             .openHelperFactory(SupportOpenHelperFactory(databasePassphrase))
+            .addMigrations(MIGRATION_1_2)
             .build()
     }
 
@@ -140,5 +143,26 @@ class EncryptedDatabaseProvider(context: Context) : AutoCloseable {
         private const val ANDROID_KEYSTORE_MASTER_KEY_URI =
             "android-keystore://com.phonebond.keyset.master"
         private val DATABASE_KEY_AAD = "PhoneBond/database-key/v1".toByteArray()
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sync_queue` (" +
+                        "`messageId` TEXT NOT NULL, `recipientDeviceId` TEXT NOT NULL, " +
+                        "`envelopeBytesBase64` TEXT NOT NULL, `metadataBytesBase64` TEXT NOT NULL, " +
+                        "`state` TEXT NOT NULL, `attemptCount` INTEGER NOT NULL, " +
+                        "`nextAttemptEpochMs` INTEGER NOT NULL, `expiresAtEpochMs` INTEGER NOT NULL, " +
+                        "`lastErrorSafe` TEXT, `createdAtEpochMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`messageId`))"
+                )
+                database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_sync_queue_recipientDeviceId_state` " +
+                        "ON `sync_queue` (`recipientDeviceId`, `state`)"
+                )
+                database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_sync_queue_expiresAtEpochMs` " +
+                        "ON `sync_queue` (`expiresAtEpochMs`)"
+                )
+            }
+        }
     }
 }
