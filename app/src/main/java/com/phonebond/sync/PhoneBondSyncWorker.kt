@@ -20,6 +20,7 @@ import com.phonebond.database.EncryptedDatabaseProvider
 import com.phonebond.database.NotificationRecordEntity
 import com.phonebond.database.SecureDeviceCredentialStore
 import com.phonebond.notification.NotificationCapturePolicy
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -59,6 +60,11 @@ class PhoneBondSyncWorker(
         val now = System.currentTimeMillis()
         val queue = provider.database.syncQueue()
         queue.deleteExpired(now)
+        provider.database.notificationRecords().deleteBefore(
+            now - TimeUnit.DAYS.toMillis(
+                NotificationCapturePolicy(applicationContext).retentionDays().toLong()
+            )
+        )
 
         var hadFailure = false
         try {

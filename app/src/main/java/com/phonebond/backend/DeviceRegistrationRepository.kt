@@ -13,6 +13,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+import java.security.MessageDigest
 
 class DeviceRegistrationRepository(private val context: Context) {
     private val http = OkHttpClient.Builder()
@@ -32,11 +33,22 @@ class DeviceRegistrationRepository(private val context: Context) {
                 .getOrCreateDeviceToken(provider.localAead, provider.deviceIdentity.deviceId)
             val packageManager = context.packageManager
             val appName = context.applicationInfo.loadLabel(packageManager).toString()
+            val fcmToken = context.getSharedPreferences("phonebond_fcm", Context.MODE_PRIVATE)
+                .getString("fcm_token", null)
+                ?.takeIf { it.isNotBlank() }
+            val fcmTokenHash = fcmToken?.let {
+                MessageDigest.getInstance("SHA-256")
+                    .digest(it.toByteArray(Charsets.UTF_8))
+                    .joinToString("") { byte -> "%02x".format(byte) }
+            }
             val requestBody = JSONObject()
                 .put("device_id", provider.deviceIdentity.deviceId)
                 .put("name", android.os.Build.MODEL.take(64).ifBlank { appName })
                 .put("public_hybrid_keyset", Base64.encodeToString(identity.hybridKeyset, Base64.NO_WRAP))
                 .put("public_signing_keyset", Base64.encodeToString(identity.signingKeyset, Base64.NO_WRAP))
+                .apply {
+                    fcmTokenHash?.let { put("fcm_token_hash", it) }
+                }
                 .toString()
                 .toRequestBody("application/json".toMediaType())
             val request = Request.Builder()

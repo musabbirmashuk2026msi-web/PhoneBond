@@ -7,8 +7,15 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import com.phonebond.backend.DeviceRegistrationRepository
 
 class PhoneBondFirebaseMessagingService : FirebaseMessagingService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onMessageReceived(message: RemoteMessage) {
         if (message.data["channel"] != "phonebond-sync-wakeup") return
         WorkManager.getInstance(applicationContext).enqueueUniqueWork(
@@ -25,5 +32,8 @@ class PhoneBondFirebaseMessagingService : FirebaseMessagingService() {
             .edit()
             .putString("fcm_token", token)
             .apply()
+        scope.launch {
+            runCatching { DeviceRegistrationRepository(applicationContext).register() }
+        }
     }
 }

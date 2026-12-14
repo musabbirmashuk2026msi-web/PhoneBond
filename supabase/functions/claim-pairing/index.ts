@@ -47,9 +47,13 @@ Deno.serve(async (request) => {
       .is("revoked_at", null)
       .maybeSingle();
     if (initiatorDevice.error || !initiatorDevice.data) throw new Error("initiator_unavailable");
+    const sessionInitiatorKey = data[0].initiator_public_key
+      ? fromPostgresBytea(data[0].initiator_public_key)
+      : null;
     const registeredHybrid = fromPostgresBytea(initiatorDevice.data.public_hybrid_keyset);
-    if (registeredHybrid.length !== publicKey.length ||
-        registeredHybrid.some((byte, index) => byte !== publicKey[index])) {
+    if (!sessionInitiatorKey ||
+        sessionInitiatorKey.length !== registeredHybrid.length ||
+        sessionInitiatorKey.some((byte, index) => byte !== registeredHybrid[index])) {
       throw new Error("initiator_key_mismatch");
     }
     return Response.json({

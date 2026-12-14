@@ -33,6 +33,9 @@ Deno.serve(async (request) => {
 
     const hybrid = Uint8Array.from(atob(body.public_hybrid_keyset), (char) => char.charCodeAt(0));
     const signing = Uint8Array.from(atob(body.public_signing_keyset), (char) => char.charCodeAt(0));
+    const fcmTokenHash = typeof body.fcm_token_hash === "string"
+      ? hexToBytes(body.fcm_token_hash)
+      : null;
     if (hybrid.length < 32 || hybrid.length > 16384 ||
         signing.length < 32 || signing.length > 16384) {
       throw new Error("invalid_request");
@@ -61,6 +64,7 @@ Deno.serve(async (request) => {
           name: body.name,
           public_hybrid_keyset: toPostgresBytea(hybrid),
           public_signing_keyset: toPostgresBytea(signing),
+          ...(fcmTokenHash ? { fcm_token_hash: toPostgresBytea(fcmTokenHash) } : {}),
           last_seen_at: new Date().toISOString(),
         })
         .eq("id", body.device_id)
@@ -86,6 +90,7 @@ Deno.serve(async (request) => {
         public_signing_keyset: toPostgresBytea(signing),
         credential_hash: toPostgresBytea(digest),
         key_version: 1,
+        ...(fcmTokenHash ? { fcm_token_hash: toPostgresBytea(fcmTokenHash) } : {}),
         last_seen_at: new Date().toISOString(),
       });
     if (error) throw new Error("registration_failed");

@@ -45,6 +45,17 @@ Deno.serve(async (request) => {
       .maybeSingle();
     if (pair.error || !pair.data) throw new Error("recipient_not_paired");
 
+    const recipient = await supabase
+      .from("devices")
+      .select("id,key_version,revoked_at")
+      .eq("id", body.recipient_device_id)
+      .is("revoked_at", null)
+      .maybeSingle();
+    if (recipient.error || !recipient.data ||
+        recipient.data.key_version !== body.recipient_key_version) {
+      throw new Error("recipient_key_unavailable");
+    }
+
     const issuedAt = new Date();
     const expiresAt = new Date(issuedAt.getTime() + 24 * 60 * 60 * 1000);
     const { data, error } = await supabase.rpc("enqueue_encrypted_message", {

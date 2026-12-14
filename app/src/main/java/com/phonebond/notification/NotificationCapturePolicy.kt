@@ -10,6 +10,7 @@ private const val EXCLUDED_PACKAGES = "excluded_packages"
 private const val EXCLUDE_SENSITIVE = "exclude_sensitive"
 private const val INCLUDED_CATEGORIES = "included_categories"
 private const val CATEGORY_OVERRIDES = "category_overrides"
+private const val RETENTION_DAYS = "retention_days"
 
 data class NotificationCaptureSettings(
     val selectedPackages: Set<String>,
@@ -85,6 +86,13 @@ class NotificationCapturePolicy(private val context: Context) {
         if (category == null) overrides.remove(packageName)
         else overrides.put(packageName, category.name)
         preferences.edit().putString(CATEGORY_OVERRIDES, overrides.toString()).apply()
+    }
+
+    fun retentionDays(): Int =
+        preferences.getInt(RETENTION_DAYS, 30).coerceIn(1, 365)
+
+    fun setRetentionDays(days: Int) {
+        preferences.edit().putInt(RETENTION_DAYS, days.coerceIn(1, 365)).apply()
     }
 
     fun shouldCapture(

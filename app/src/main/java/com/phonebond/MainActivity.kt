@@ -534,6 +534,7 @@ private fun ApplicationSelection() {
         var categoryOverrides by remember {
             mutableStateOf(initialSettings.categoryOverrides)
         }
+        var retentionDays by remember { mutableStateOf(policy.retentionDays()) }
         val applications = remember {
             context.packageManager
                 .getInstalledApplications(PackageManager.GET_META_DATA)
@@ -567,6 +568,25 @@ private fun ApplicationSelection() {
                 }
             )
             Text("Exclude OTP and banking notifications")
+        }
+        Text("Local history retention", style = MaterialTheme.typography.titleSmall)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(7, 30, 90).forEach { days ->
+                TextButton(
+                    onClick = {
+                        retentionDays = days
+                        policy.setRetentionDays(days)
+                    }
+                ) {
+                    Text(
+                        "${days}d",
+                        fontWeight = if (retentionDays == days) FontWeight.Bold else FontWeight.Normal
+                    )
+                }
+            }
         }
         Text("Notification categories", style = MaterialTheme.typography.titleSmall)
         NotificationCategory.entries.forEach { category ->
@@ -704,6 +724,25 @@ private fun NotificationHistory(onBack: () -> Unit) {
                     .filter { it.isNotBlank() }
                     .joinToString("\n")
             )
+            TextButton(
+                onClick = {
+                    scope.launch {
+                        val deleted = runCatching {
+                            withContext(Dispatchers.IO) {
+                                EncryptedDatabaseProvider(context).use { provider ->
+                                    provider.database.notificationRecords().delete(record.messageId)
+                                }
+                            }
+                        }
+                        deleted.onSuccess {
+                            history = history.filterNot { it.messageId == record.messageId }
+                        }
+                        deleted.onFailure { error = "Could not delete that history record." }
+                    }
+                }
+            ) {
+                Text("Delete")
+            }
         }
     }
 }

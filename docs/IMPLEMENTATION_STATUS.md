@@ -1,6 +1,6 @@
 # PhoneBond implementation status
 
-Updated: 2026-12-14 (commit `9e38696`)
+Updated: 2026-12-14 (after pairing/sync hardening)
 
 ## Status summary
 
@@ -14,7 +14,7 @@ The Android project has core crypto, notification capture, QR pairing UI and a b
 | Local storage | Implemented; device-unverified | Room + SQLCipher and Keystore-protected local keys |
 | Device identity/crypto | Core-tested on earlier revision | Tink 1.15.0 hybrid encryption and signatures; current app integration is unbuilt |
 | QR pairing/device management | Implemented in source; unbuilt | QR offer/scan, expiry, cancellation, fingerprint confirmation, persistence and revocation |
-| Supabase schema/functions | Authored; not deployed | Pair/device/message migrations and Edge Functions need deployment and integration tests |
+| Supabase schema/functions | Authored and hardened; not deployed | Pair/device/message migrations and Edge Functions include atomic claim, recipient-key validation, FCM-token hash registration and relay idempotency |
 | Outbound synchronization | Implemented in source; unbuilt | Listener filters, encrypts per peer, and queues ciphertext for relay |
 | Inbound synchronization | Implemented in source; unbuilt | Relay fetch, sender/signature/expiry/replay checks, local filtering, history, remote presentation and acknowledgement |
 | Offline/background behavior | Partial; unverified | Encrypted local queue and WorkManager retry; Android/OEM delivery is best effort |
