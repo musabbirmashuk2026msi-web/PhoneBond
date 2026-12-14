@@ -126,6 +126,29 @@ class DeviceCryptoTest {
         }
     }
 
+    @Test
+    fun stagedKeyRotationRequiresAcknowledgementAndSupportsRollback() {
+        val rotation = StagedKeyRotation(
+            deviceId = "device-a",
+            oldKeyVersion = 1,
+            newKeyVersion = 2,
+            status = KeyRotationStatus.PREPARING,
+            preparedAtEpochMs = 1_000L,
+            expiresAtEpochMs = 61_000L
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            rotation.acknowledge(peerAcknowledged = false, nowEpochMs = 2_000L)
+        }
+        val acknowledged = rotation.acknowledge(peerAcknowledged = true, nowEpochMs = 2_000L)
+        assertEquals(KeyRotationStatus.ACKNOWLEDGED, acknowledged.status)
+        assertEquals(
+            KeyRotationStatus.COMMITTED,
+            acknowledged.commit(nowEpochMs = 3_000L).status
+        )
+        assertEquals(KeyRotationStatus.ROLLED_BACK, acknowledged.rollback().status)
+    }
+
     private fun metadata() = MessageMetadata(
         messageId = "message-1",
         senderDeviceId = "device-a",

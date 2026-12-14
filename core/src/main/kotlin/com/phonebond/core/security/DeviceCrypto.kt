@@ -275,6 +275,44 @@ data class EncryptedMessageEnvelope(
     }
 }
 
+enum class KeyRotationStatus {
+    PREPARING,
+    ACKNOWLEDGED,
+    COMMITTED,
+    ROLLED_BACK
+}
+
+data class StagedKeyRotation(
+    val deviceId: String,
+    val oldKeyVersion: Int,
+    val newKeyVersion: Int,
+    val status: KeyRotationStatus,
+    val preparedAtEpochMs: Long,
+    val expiresAtEpochMs: Long
+) {
+    init {
+        require(deviceId.isNotBlank()) { "deviceId must not be blank" }
+        require(newKeyVersion == oldKeyVersion + 1) { "key versions must advance by one" }
+        require(expiresAtEpochMs > preparedAtEpochMs) { "rotation expiry must follow preparation" }
+    }
+
+    fun acknowledge(peerAcknowledged: Boolean, nowEpochMs: Long): StagedKeyRotation {
+        require(status == KeyRotationStatus.PREPARING) { "only preparing rotations can be acknowledged" }
+        require(nowEpochMs <= expiresAtEpochMs) { "key rotation acknowledgement has expired" }
+        require(peerAcknowledged) { "peer acknowledgement is required" }
+        return copy(status = KeyRotationStatus.ACKNOWLEDGED)
+    }
+
+    fun commit(nowEpochMs: Long): StagedKeyRotation {
+        require(status == KeyRotationStatus.ACKNOWLEDGED) { "peer acknowledgement is required" }
+        require(nowEpochMs <= expiresAtEpochMs) { "key rotation has expired" }
+        return copy(status = KeyRotationStatus.COMMITTED)
+    }
+
+    fun rollback(): StagedKeyRotation =
+        copy(status = KeyRotationStatus.ROLLED_BACK)
+}
+
 fun interface ReplayProtector {
     /** Atomically records a new sender/message pair and returns false if it was already accepted. */
     fun markIfNew(senderDeviceId: String, messageId: String, expiresAtEpochMs: Long): Boolean
