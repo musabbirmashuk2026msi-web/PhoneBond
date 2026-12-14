@@ -1,6 +1,6 @@
 # PhoneBond implementation status
 
-Updated: 2026-12-14 (after pairing/sync hardening)
+Updated: 2026-12-14 (commit `8b06021`)
 
 ## Status summary
 
