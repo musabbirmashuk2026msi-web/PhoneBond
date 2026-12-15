@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.Properties
 
 plugins {
@@ -13,6 +14,24 @@ val secrets = Properties().apply {
     if (secretsFile.exists()) secretsFile.inputStream().use(::load)
 }
 fun quotedBuildConfig(value: String): String = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+val supabaseUrl = secrets.getProperty("SUPABASE_URL", "").trim()
+val supabaseAnonKey = secrets.getProperty("SUPABASE_ANON_KEY", "").trim()
+val supabaseProjectUrl = runCatching { URI(supabaseUrl) }.getOrNull()
+val validSupabaseUrl = supabaseProjectUrl?.let { uri ->
+    uri.scheme == "https" &&
+        uri.userInfo == null &&
+        uri.port == -1 &&
+        uri.path.orEmpty() in setOf("", "/") &&
+        uri.query == null &&
+        uri.fragment == null &&
+        uri.host?.lowercase()?.matches(Regex("[a-z0-9]{20}\\.supabase\\.co")) == true
+} == true
+require(validSupabaseUrl) {
+    "A valid HTTPS Supabase project URL is required in secrets.properties (SUPABASE_URL)."
+}
+require(supabaseAnonKey.isNotEmpty() && supabaseAnonKey.none(Char::isWhitespace)) {
+    "A nonempty public Supabase anon key is required in secrets.properties (SUPABASE_ANON_KEY)."
+}
 
 android {
     namespace = "com.phonebond"
@@ -24,8 +43,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("String", "SUPABASE_URL", quotedBuildConfig(secrets.getProperty("SUPABASE_URL", "")))
-        buildConfigField("String", "SUPABASE_ANON_KEY", quotedBuildConfig(secrets.getProperty("SUPABASE_ANON_KEY", "")))
+        buildConfigField("String", "SUPABASE_URL", quotedBuildConfig(supabaseUrl))
+        buildConfigField("String", "SUPABASE_ANON_KEY", quotedBuildConfig(supabaseAnonKey))
     }
 
     buildFeatures { buildConfig = true }
@@ -70,6 +89,7 @@ dependencies {
     implementation(libs.camerax.view)
     ksp(libs.androidx.room.compiler)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    testImplementation(libs.junit)
 }
 
 if (file("google-services.json").exists()) {

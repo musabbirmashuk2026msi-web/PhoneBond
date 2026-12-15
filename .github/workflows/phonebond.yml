@@ -25,13 +25,89 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: platforms;android-35 build-tools;35.0.0
+      - name: Generate Supabase build configuration
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from urllib.parse import urlsplit
+
+          url = os.environ.get("SUPABASE_URL", "").strip()
+          anon_key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
+          missing = []
+          if not url:
+              missing.append("SUPABASE_URL")
+          if not anon_key:
+              missing.append("SUPABASE_ANON_KEY")
+          if missing:
+              raise SystemExit(
+                  "Missing required GitHub Actions repository secret(s): "
+                  + ", ".join(missing)
+                  + ". Configure them in Settings > Secrets and variables > Actions."
+              )
+
+          try:
+              parsed = urlsplit(url)
+              valid_url = (
+                  parsed.scheme == "https"
+                  and parsed.hostname is not None
+                  and re.fullmatch(r"[a-z0-9]{20}\.supabase\.co", parsed.hostname) is not None
+                  and parsed.username is None
+                  and parsed.password is None
+                  and parsed.port is None
+                  and parsed.path in ("", "/")
+                  and not parsed.query
+                  and not parsed.fragment
+              )
+          except ValueError:
+              valid_url = False
+          if not valid_url:
+              raise SystemExit(
+                  "SUPABASE_URL must be an HTTPS Supabase project URL "
+                  "(https://<20-character-project-ref>.supabase.co)."
+              )
+          if any(character.isspace() for character in anon_key):
+              raise SystemExit("SUPABASE_ANON_KEY must be a nonempty public anon key without whitespace.")
+
+          with open("secrets.properties", "w", encoding="utf-8") as secrets_file:
+              secrets_file.write(f"SUPABASE_URL={url}\n")
+              secrets_file.write(f"SUPABASE_ANON_KEY={anon_key}\n")
+          print("Validated Supabase build configuration; secret values were not logged.")
+          PY
       - name: Build debug APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew testDebugUnitTest assembleDebug --stacktrace
       - name: Verify APK
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify APK backend configuration
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import zipfile
+
+          expected = (
+              os.environ["SUPABASE_URL"].strip().encode(),
+              os.environ["SUPABASE_ANON_KEY"].strip().encode(),
+          )
+          apk = "app/build/outputs/apk/debug/app-debug.apk"
+          with zipfile.ZipFile(apk) as archive:
+              dex_files = [
+                  archive.read(name)
+                  for name in archive.namelist()
+                  if name.startswith("classes") and name.endswith(".dex")
+              ]
+          if not dex_files or any(not any(value in dex for dex in dex_files) for value in expected):
+              raise SystemExit("APK does not contain the configured Supabase URL and public anon key.")
+          print("Verified configured Supabase URL and public anon key are embedded in the APK.")
+          PY
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
 import com.phonebond.notification.NotificationCapturePolicy
 import com.phonebond.core.model.NotificationCategory
 import com.phonebond.backend.DeviceRegistrationRepository
+import com.phonebond.backend.DeviceRegistrationFailure
 import com.phonebond.backend.PairingRepository
 import com.phonebond.backend.PairingRole
 import com.phonebond.backend.PendingPairing
@@ -503,10 +504,12 @@ private fun DeviceRegistrationCard() {
                 scope.launch {
                     try {
                         status = DeviceRegistrationRepository(context).register()
+                    } catch (failure: DeviceRegistrationFailure) {
+                        status = failure.message
+                    } catch (_: java.io.IOException) {
+                        status = "Could not reach Supabase. Check your internet connection and try again."
                     } catch (failure: Exception) {
-                        val detail = failure.message?.takeIf { it.isNotBlank() }
-                            ?: failure.javaClass.simpleName
-                        status = "Registration failed: $detail"
+                        status = "Registration could not complete because of a local app or device error. Check available storage and try again."
                     } finally {
                         registering = false
                     }

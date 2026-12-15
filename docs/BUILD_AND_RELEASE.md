@@ -9,6 +9,12 @@ Requirements:
 - Android SDK Build Tools
 - AndroidX/Google Maven access
 
+For local builds, first copy `secrets.properties.example` to ignored
+`secrets.properties` and set `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The build
+fails if the URL is not `https://<20-character-project-ref>.supabase.co` or the
+public anon key is empty. Never add `SUPABASE_SERVICE_ROLE_KEY` to Android
+configuration.
+
 Run:
 
 ```sh
@@ -17,11 +23,18 @@ Run:
 
 No APK or AAB should be claimed until Gradle succeeds. The output is in `app/build/outputs/apk/debug/`.
 
-The `Android build verification` GitHub Actions workflow runs unit tests, builds the debug APK and unsigned release AAB, verifies the APK signature with `apksigner`, and uploads both as `phonebond-android-builds` for 14 days after a successful run. AAB signing remains a separate release-key configuration step.
+The `PhoneBond APK build` workflow reads only the `SUPABASE_URL` and
+`SUPABASE_ANON_KEY` repository Actions secrets. It validates them, writes an
+ignored root-level `secrets.properties`, runs unit tests/build, verifies the APK
+signature, confirms both configured public values are embedded without printing
+them, and uploads only the APK. The properties file is not an artifact. If a
+secret is missing, the workflow reports its name and stops before Gradle.
+GitHub Actions secrets must be added by a repository administrator under
+**Settings → Secrets and variables → Actions**.
 
-The last successful run is [49167233137](https://github.com/musabbirmashuk2026msi-web/PhoneBond/actions/runs/49167233137), built from commit `7589518`. Download its APK/AAB from the workflow's **Artifacts** section. The debug APK is 36,529,541 bytes, package `com.phonebond`, version `0.1.0` (versionCode `1`); SHA-256: `6878cddb4e5edfad6c969626185fa1db6838e6d008793ccf174f31801f25da60`. This is a preliminary build and predates the QR-pairing and bidirectional-sync integration now on `main`; it is not evidence that the current source builds. The AAB is unsigned and is not ready for Play Store submission.
-
-The current source has not yet been built. Local Gradle dependency resolution is blocked by unavailable Google Maven DNS, and GitHub's workflow dispatch currently rejects the configured `workflow_dispatch` trigger. Do not distribute the earlier APK as a current or production-ready PhoneBond release.
+Successful build verification proves the configured values were embedded, not
+that a live Supabase project is deployed or device registration succeeds.
+Deploy the backend and perform on-device registration separately.
 
 ## Release
 
