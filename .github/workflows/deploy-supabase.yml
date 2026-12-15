@@ -34,14 +34,14 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
-          supabase functions deploy ack-message --project-ref qmdbkfspeyfsxvinvgcr
-          supabase functions deploy cancel-pairing --project-ref qmdbkfspeyfsxvinvgcr
-          supabase functions deploy claim-pairing --project-ref qmdbkfspeyfsxvinvgcr
-          supabase functions deploy cleanup-expired --project-ref qmdbkfspeyfsxvinvgcr
-          supabase functions deploy confirm-pairing --project-ref qmdbkfspeyfsxvinvgcr
-          supabase functions deploy create-pairing --project-ref qmdbkfspeyfsxvinvgcr
-          supabase functions deploy fetch-pending --project-ref qmdbkfspeyfsxvinvgcr
-          supabase functions deploy get-pairing-status --project-ref qmdbkfspeyfsxvinvgcr
-          supabase functions deploy register-device --project-ref qmdbkfspeyfsxvinvgcr
-          supabase functions deploy revoke-pair --project-ref qmdbkfspeyfsxvinvgcr
-          supabase functions deploy send-message --project-ref qmdbkfspeyfsxvinvgcr
+          supabase functions deploy ack-message --remote=qmdbkfspeyfsxvinvgcr --yes
+          supabase functions deploy cancel-pairing --remote=qmdbkfspeyfsxvinvgcr --yes
+          supabase functions deploy claim-pairing --remote=qmdbkfspeyfsxvinvgcr --yes
+          supabase functions deploy cleanup-expired --remote=qmdbkfspeyfsxvinvgcr --yes
+          supabase functions deploy confirm-pairing --remote=qmdbkfspeyfsxvinvgcr --yes
+          supabase functions deploy create-pairing --remote=qmdbkfspeyfsxvinvgcr --yes
+          supabase functions deploy fetch-pending --remote=qmdbkfspeyfsxvinvgcr --yes
+          supabase functions deploy get-pairing-status --remote=qmdbkfspeyfsxvinvgcr --yes
+          supabase functions deploy register-device --remote=qmdbkfspeyfsxvinvgcr --yes
+          supabase functions deploy revoke-pair --remote=qmdbkfspeyfsxvinvgcr --yes
+          supabase functions deploy send-message --remote=qmdbkfspeyfsxvinvgcr --yes
