@@ -5,6 +5,7 @@
    - `supabase/migrations/202612140001_pairing_sessions.sql`
    - `supabase/migrations/202612140002_phonebond_secure_relay.sql`
    - `supabase/migrations/202612140003_pairing_fingerprint_and_rate_limits.sql`
+   - `supabase/migrations/202612140004_pairing_claim_identity.sql`
 3. Deploy every function directory under `supabase/functions`:
    `ack-message`, `cancel-pairing`, `claim-pairing`, `cleanup-expired`,
    `confirm-pairing`, `create-pairing`, `fetch-pending`,
@@ -13,7 +14,13 @@
 5. In GitHub repository **Settings → Secrets and variables → Actions**, add:
    - `SUPABASE_URL`: `https://<20-character-project-ref>.supabase.co`
    - `SUPABASE_ANON_KEY`: the project's public anon key
+   - `SUPABASE_ACCESS_TOKEN`: a Supabase personal access token for the CLI
+   - `SUPABASE_DB_PASSWORD`: the database password for the Supabase project
 6. For local builds, copy `secrets.properties.example` to the ignored root-level `secrets.properties` and set the same two Android values. `./gradlew assembleDebug` fails early if the URL is not a valid HTTPS Supabase project URL or the public anon key is missing.
+
+## Manual deployment workflow
+
+Run **Actions → Deploy Supabase → Run workflow** to deploy project ref `qmdbkfspeyfsxvinvgcr`. The workflow links the project, applies the migrations with `supabase db push --linked --yes` (in migration filename order), then deploys all eleven Edge Functions listed above. It uses `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` from repository Actions secrets; do not put credentials in workflow files or logs. The workflow is manual-only and does not change the app build or its Android secrets.
 
 ## Registration flow and authentication
 
