@@ -504,7 +504,9 @@ private fun DeviceRegistrationCard() {
                     try {
                         status = DeviceRegistrationRepository(context).register()
                     } catch (failure: Exception) {
-                        status = "Registration failed (${failure.javaClass.simpleName}). Check backend configuration and connection."
+                        val detail = failure.message?.takeIf { it.isNotBlank() }
+                            ?: failure.javaClass.simpleName
+                        status = "Registration failed: $detail"
                     } finally {
                         registering = false
                     }
